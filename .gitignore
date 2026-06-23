@@ -1,0 +1,17 @@
+# Virtual environment
+.venv/
+venv/
+ENV/
+env/
+
+# Environment variables (sensitive API keys)
+.env
+
+# Python caching
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Streamlit config/cache
+.streamlit/
