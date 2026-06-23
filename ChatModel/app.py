@@ -5,61 +5,87 @@ load_dotenv()
 from langchain_core.messages import AIMessage, SystemMessage, HumanMessage
 from langchain_groq import ChatGroq
 
-# Set page configuration with a custom title and emoji
+# Define the personas and their matching system prompts
+persona_prompts = {
+    "Funny Mode": "You are funny agent",
+    "Angry Mode": "You are angry agent",
+    "Sad Mode": "You are sad agent",
+    "Normal Mode": "You are normal agent"
+}
+
+# Define visual theme gradients matching the persona's vibe
+gradients = {
+    "Funny Mode": "linear-gradient(135deg, #FF6B6B 0%, #FF8E53 100%)",
+    "Angry Mode": "linear-gradient(135deg, #E52D27 0%, #B31217 100%)",
+    "Sad Mode": "linear-gradient(135deg, #3A7BD5 0%, #3A6073 100%)",
+    "Normal Mode": "linear-gradient(135deg, #2193b0 0%, #6dd5ed 100%)"
+}
+
+# Define dynamic input placeholders
+input_placeholders = {
+    "Funny Mode": "Say something funny...",
+    "Angry Mode": "Say something to make me mad...",
+    "Sad Mode": "Say something to make me cry...",
+    "Normal Mode": "Ask me a question..."
+}
+
+# Initialize session state for persona and messages
+if "current_persona" not in st.session_state:
+    st.session_state.current_persona = "Funny Mode"
+
+if "messages" not in st.session_state:
+    st.session_state.messages = [
+        SystemMessage(content=persona_prompts[st.session_state.current_persona])
+    ]
+
+# Set page configuration
 st.set_page_config(
-    page_title="Funny Agent Chatbot",
+    page_title=f"{st.session_state.current_persona} Chatbot",
     page_icon="🤖",
     layout="centered",
-    initial_sidebar_state="collapsed"
+    initial_sidebar_state="expanded"
 )
 
-# Custom premium styling via CSS
-st.markdown("""
+# Apply dynamic custom CSS styling based on the active persona
+active_gradient = gradients[st.session_state.current_persona]
+st.markdown(f"""
 <style>
     @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap');
     
     /* Apply main font */
-    html, body, [class*="css"] {
+    html, body, [class*="css"] {{
         font-family: 'Outfit', sans-serif;
-    }
+    }}
     
     /* Main container styling */
-    .main .block-container {
+    .main .block-container {{
         padding-top: 2rem;
         max-width: 750px;
-    }
+    }}
     
-    /* Sleek gradient title */
-    .title-gradient {
-        background: linear-gradient(135deg, #FF6B6B 0%, #FF8E53 100%);
+    /* Sleek dynamic gradient title */
+    .title-gradient {{
+        background: {active_gradient};
         -webkit-background-clip: text;
         -webkit-text-fill-color: transparent;
         font-size: 3rem;
         font-weight: 700;
         text-align: center;
         margin-bottom: 0.5rem;
-    }
+    }}
     
-    .subtitle {
+    .subtitle {{
         color: #888888;
         font-size: 1.1rem;
         text-align: center;
         margin-bottom: 2rem;
-    }
-    
-    /* Style st.chat_message container backgrounds */
-    [data-testid="chatAvatarIcon-user"] {
-        background-color: #FF8E53 !important;
-    }
-    [data-testid="chatAvatarIcon-assistant"] {
-        background-color: #FF6B6B !important;
-    }
+    }}
 </style>
 """, unsafe_allow_html=True)
 
-# Render premium header
-st.markdown('<div class="title-gradient">Funny Agent</div>', unsafe_allow_html=True)
-st.markdown('<div class="subtitle">Chat with a funny AI assistant powered by Groq & Streamlit</div>', unsafe_allow_html=True)
+# Render headers dynamically
+st.markdown(f'<div class="title-gradient">{st.session_state.current_persona}</div>', unsafe_allow_html=True)
+st.markdown(f'<div class="subtitle">Chat with an agent configured to be in {st.session_state.current_persona.lower()}</div>', unsafe_allow_html=True)
 
 # Initialize ChatGroq model
 @st.cache_resource
@@ -72,18 +98,28 @@ except Exception as e:
     st.error(f"Error initializing ChatGroq: {e}")
     st.stop()
 
-# Initialize session state for messages if not present
-if "messages" not in st.session_state:
-    st.session_state.messages = [
-        SystemMessage(content="You are funny agent")
-    ]
-
-# Sidebar helper to clear chat
+# Sidebar for configuration and resetting
 with st.sidebar:
-    st.title("Settings")
+    st.title("Configuration")
+    
+    selected_persona = st.selectbox(
+        "AI Agent Persona",
+        options=list(persona_prompts.keys()),
+        index=list(persona_prompts.keys()).index(st.session_state.current_persona)
+    )
+    
+    # If the user switches the persona, reset the chat with the new SystemMessage
+    if selected_persona != st.session_state.current_persona:
+        st.session_state.current_persona = selected_persona
+        st.session_state.messages = [
+            SystemMessage(content=persona_prompts[selected_persona])
+        ]
+        st.rerun()
+        
+    st.markdown("---")
     if st.button("Reset Chat", use_container_width=True):
         st.session_state.messages = [
-            SystemMessage(content="You are funny agent")
+            SystemMessage(content=persona_prompts[st.session_state.current_persona])
         ]
         st.rerun()
 
@@ -96,8 +132,9 @@ for msg in st.session_state.messages:
         with st.chat_message("assistant"):
             st.write(msg.content)
 
-# Accept user input
-if prompt := st.chat_input("Say something funny..."):
+# Accept user input based on current persona
+placeholder_text = input_placeholders[st.session_state.current_persona]
+if prompt := st.chat_input(placeholder_text):
     # Display user message in chat container
     with st.chat_message("user"):
         st.write(prompt)
@@ -108,7 +145,7 @@ if prompt := st.chat_input("Say something funny..."):
     # Get and render AI response
     with st.chat_message("assistant"):
         message_placeholder = st.empty()
-        with st.spinner("Generating witty response..."):
+        with st.spinner("Processing response..."):
             try:
                 response = model.invoke(st.session_state.messages)
                 message_placeholder.markdown(response.content)
